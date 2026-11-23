@@ -17,10 +17,13 @@ import {
     Menu,
     Github,
     Upload,
-    Image
+    Image,
+    Images,
+    Maximize2
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { useNavigate } from 'react-router-dom';
+import { parseAdditionalImages } from '../../data/portfolio';
 
 // --- Sub-components ---
 
@@ -507,7 +510,9 @@ const BlogEditor = () => {
     const [publishedDate, setPublishedDate] = useState(new Date().toISOString().split('T')[0]);
     const [markdown, setMarkdown] = useState('# New Blog Post\n\nWrite your content here...');
     const [imageUrl, setImageUrl] = useState('');
+    const [additionalImages, setAdditionalImages] = useState(['', '', '']); // Upload option for 1, 2, or 3 extra pictures
     const [uploadingImage, setUploadingImage] = useState(false);
+    const [uploadingAdditionalIndex, setUploadingAdditionalIndex] = useState(null);
     const [preview, setPreview] = useState(false);
     const [publishing, setPublishing] = useState(false);
     const [status, setStatus] = useState({ type: '', message: '' });
@@ -563,7 +568,7 @@ const BlogEditor = () => {
 
             if (response.ok && data.imageUrl) {
                 setImageUrl(data.imageUrl);
-                setStatus({ type: 'success', message: 'Image uploaded successfully!' });
+                setStatus({ type: 'success', message: 'Cover image uploaded successfully!' });
             } else {
                 setStatus({ type: 'error', message: data.message || data.error || 'Image upload failed.' });
             }
@@ -575,11 +580,66 @@ const BlogEditor = () => {
         }
     };
 
+    const handleAdditionalImageUpload = async (e, index) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        if (file.size > 4.5 * 1024 * 1024) {
+            setStatus({ type: 'error', message: `Photo ${index + 1} size must be under 4.5 MB.` });
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        setUploadingAdditionalIndex(index);
+        setStatus({ type: '', message: '' });
+
+        try {
+            const response = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData,
+            });
+
+            let data;
+            try {
+                data = await response.json();
+            } catch (jsonErr) {
+                throw new Error(`Server returned HTTP ${response.status} non-JSON response.`);
+            }
+
+            if (response.ok && data.imageUrl) {
+                setAdditionalImages(prev => {
+                    const next = [...prev];
+                    next[index] = data.imageUrl;
+                    return next;
+                });
+                setStatus({ type: 'success', message: `Photo ${index + 1} uploaded successfully!` });
+            } else {
+                setStatus({ type: 'error', message: data.message || data.error || `Upload for photo ${index + 1} failed.` });
+            }
+        } catch (error) {
+            console.error(`Photo ${index + 1} upload failed:`, error);
+            setStatus({ type: 'error', message: error.message || 'Network error during image upload.' });
+        } finally {
+            setUploadingAdditionalIndex(null);
+        }
+    };
+
+    const insertImageToMarkdown = (url, label = 'Photo') => {
+        if (!url) return;
+        const snippet = `\n\n![${label}](${url})\n\n`;
+        setMarkdown(prev => prev + snippet);
+        setStatus({ type: 'success', message: `Inserted ${label} into article content!` });
+    };
+
     const handleEdit = (post) => {
         setEditingId(post.id);
         setTitle(post.title);
         setMarkdown(post.content);
         setImageUrl(post.image_url || post.imageUrl || '');
+        const extra = parseAdditionalImages(post);
+        setAdditionalImages([extra[0] || '', extra[1] || '', extra[2] || '']);
         setPublishedDate(post.display_date ? new Date(post.display_date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
         setPreview(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -590,6 +650,7 @@ const BlogEditor = () => {
         setTitle('');
         setMarkdown('# New Blog Post\n\nWrite your content here...');
         setImageUrl('');
+        setAdditionalImages(['', '', '']);
         setPublishedDate(new Date().toISOString().split('T')[0]);
         setStatus({ type: '', message: '' });
     };
@@ -603,6 +664,8 @@ const BlogEditor = () => {
         setPublishing(true);
         setStatus({ type: '', message: '' });
 
+        const filteredAdditional = additionalImages.filter(img => img && img.trim() !== '');
+
         try {
             const url = editingId
                 ? `/api/blog/${editingId}`
@@ -611,7 +674,13 @@ const BlogEditor = () => {
             const response = await fetch(url, {
                 method: editingId ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title, content: markdown, date: publishedDate, image_url: imageUrl }),
+                body: JSON.stringify({ 
+                    title, 
+                    content: markdown, 
+                    date: publishedDate, 
+                    image_url: imageUrl,
+                    additional_images: filteredAdditional
+                }),
             });
 
             if (response.ok) {
@@ -620,6 +689,7 @@ const BlogEditor = () => {
                     setTitle('');
                     setMarkdown('# New Blog Post\n\nWrite your content here...');
                     setImageUrl('');
+                    setAdditionalImages(['', '', '']);
                 }
                 setEditingId(null);
                 setPreview(false);
@@ -702,7 +772,7 @@ const BlogEditor = () => {
                         <div className="flex justify-between items-center">
                             <label className="text-xs font-semibold text-slate-300 uppercase tracking-widest flex items-center gap-2">
                                 <Image size={16} className="text-secondary" />
-                                Blog Cover Picture
+                                Blog Cover Picture (Main)
                             </label>
                             {imageUrl && (
                                 <button
@@ -710,7 +780,7 @@ const BlogEditor = () => {
                                     onClick={() => setImageUrl('')}
                                     className="text-xs text-red-400 hover:text-red-300 hover:underline flex items-center gap-1 font-medium transition-colors"
                                 >
-                                    <X size={14} /> Remove Picture
+                                    <X size={14} /> Remove Cover
                                 </button>
                             )}
                         </div>
@@ -719,14 +789,14 @@ const BlogEditor = () => {
                                 <input
                                     type="text"
                                     className="w-full bg-white/5 border border-white/10 rounded-xl p-3.5 focus:outline-none focus:border-secondary/50 text-white text-sm"
-                                    placeholder="Paste picture URL or upload image file below..."
+                                    placeholder="Paste cover picture URL or upload image file below..."
                                     value={imageUrl}
                                     onChange={(e) => setImageUrl(e.target.value)}
                                 />
                             </div>
                             <label className={`w-full sm:w-auto cursor-pointer px-5 py-3.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-white font-medium text-sm flex items-center justify-center gap-2 transition-all shrink-0 ${uploadingImage ? 'opacity-50 cursor-not-allowed' : ''}`}>
                                 {uploadingImage ? <Activity size={18} className="animate-spin text-secondary" /> : <Upload size={18} className="text-secondary" />}
-                                <span>{uploadingImage ? 'Uploading...' : 'Upload Picture'}</span>
+                                <span>{uploadingImage ? 'Uploading...' : 'Upload Cover'}</span>
                                 <input
                                     type="file"
                                     accept="image/*"
@@ -741,10 +811,163 @@ const BlogEditor = () => {
                                 <img src={getDisplayImageUrl(imageUrl)} alt="" className="absolute inset-0 w-full h-full object-cover blur-xl opacity-30 pointer-events-none" />
                                 <img src={getDisplayImageUrl(imageUrl)} alt="Blog cover preview" className="relative z-10 max-w-full max-h-full object-contain p-1" />
                                 <div className="absolute bottom-2 left-2 z-20 bg-black/70 backdrop-blur-md px-2 py-0.5 rounded text-[10px] text-slate-300 font-mono">
-                                    Cover Preview
+                                    Main Cover Preview
                                 </div>
                             </div>
                         )}
+                    </div>
+
+                    {/* Additional Photos Section (1, 2, or 3 photo upload options) */}
+                    <div className="space-y-4 glass p-6 rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.02] to-transparent">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-4">
+                            <div>
+                                <label className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                                    <Images size={18} className="text-emerald-400" />
+                                    Additional Article Photos (Options: 1, 2, or 3 Photos)
+                                </label>
+                                <p className="text-xs text-slate-400 mt-1">
+                                    Upload up to 3 extra photos. They will be displayed in the blog's interactive gallery, lightbox viewer, and can be inserted into the article.
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <span className="text-xs font-mono font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-sm">
+                                    {additionalImages.filter(Boolean).length} / 3 Uploaded
+                                </span>
+                                {additionalImages.some(Boolean) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setAdditionalImages(['', '', ''])}
+                                        className="text-xs text-red-400 hover:text-red-300 hover:underline transition-colors font-medium"
+                                    >
+                                        Clear All
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* 3 Photo Slots */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {[0, 1, 2].map((idx) => {
+                                const photoUrl = additionalImages[idx] || '';
+                                const isUploading = uploadingAdditionalIndex === idx;
+                                const slotNumber = idx + 1;
+                                return (
+                                    <div
+                                        key={idx}
+                                        className={`relative p-4 rounded-xl border transition-all flex flex-col justify-between ${
+                                            photoUrl 
+                                                ? 'bg-slate-900/60 border-emerald-500/30 shadow-lg shadow-emerald-500/5' 
+                                                : 'bg-white/[0.02] border-white/10 hover:border-white/20'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="flex items-center justify-between mb-3">
+                                                <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                                                    <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                                                        photoUrl ? 'bg-emerald-500 text-slate-950' : 'bg-white/10 text-slate-400'
+                                                    }`}>
+                                                        {slotNumber}
+                                                    </span>
+                                                    Photo {slotNumber} {idx === 0 ? '(Option 1)' : idx === 1 ? '(Option 2)' : '(Option 3)'}
+                                                </span>
+                                                {photoUrl && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setAdditionalImages(prev => {
+                                                                const next = [...prev];
+                                                                next[idx] = '';
+                                                                return next;
+                                                            });
+                                                        }}
+                                                        className="text-slate-400 hover:text-red-400 p-1 rounded transition-colors"
+                                                        title="Remove this photo"
+                                                    >
+                                                        <X size={15} />
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            {photoUrl ? (
+                                                <div className="space-y-3">
+                                                    <div className="relative w-full h-36 rounded-lg overflow-hidden border border-white/10 bg-black/50 flex items-center justify-center group">
+                                                        <img
+                                                            src={getDisplayImageUrl(photoUrl)}
+                                                            alt={`Photo ${slotNumber}`}
+                                                            className="absolute inset-0 w-full h-full object-cover blur-lg opacity-30 pointer-events-none"
+                                                        />
+                                                        <img
+                                                            src={getDisplayImageUrl(photoUrl)}
+                                                            alt={`Photo ${slotNumber}`}
+                                                            className="relative z-10 max-w-full max-h-full object-contain p-1"
+                                                        />
+                                                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 z-20">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => insertImageToMarkdown(photoUrl, `Photo ${slotNumber}`)}
+                                                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold shadow-lg transition-transform transform active:scale-95"
+                                                                title="Insert Markdown into Content"
+                                                            >
+                                                                + Insert Markdown
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <input
+                                                        type="text"
+                                                        className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-emerald-500/50"
+                                                        placeholder="Photo URL..."
+                                                        value={photoUrl}
+                                                        onChange={(e) => {
+                                                            const val = e.target.value;
+                                                            setAdditionalImages(prev => {
+                                                                const next = [...prev];
+                                                                next[idx] = val;
+                                                                return next;
+                                                            });
+                                                        }}
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-3">
+                                                    <label className={`w-full h-28 border border-dashed border-white/20 hover:border-emerald-400/50 rounded-xl flex flex-col items-center justify-center gap-1.5 cursor-pointer bg-white/[0.01] hover:bg-white/[0.04] transition-all group ${isUploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                                                        {isUploading ? (
+                                                            <Activity size={22} className="text-emerald-400 animate-spin" />
+                                                        ) : (
+                                                            <Upload size={22} className="text-slate-400 group-hover:text-emerald-400 transition-colors" />
+                                                        )}
+                                                        <span className="text-xs text-slate-300 font-medium group-hover:text-emerald-400 transition-colors">
+                                                            {isUploading ? 'Uploading...' : `Upload Photo ${slotNumber}`}
+                                                        </span>
+                                                        <span className="text-[10px] text-slate-500">Max 4.5MB</span>
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            onChange={(e) => handleAdditionalImageUpload(e, idx)}
+                                                            disabled={isUploading}
+                                                            className="hidden"
+                                                        />
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        className="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-emerald-500/50"
+                                                        placeholder={`Or paste Photo ${slotNumber} URL...`}
+                                                        value={photoUrl}
+                                                        onChange={(e) => {
+                                                            const val = e.target.value;
+                                                            setAdditionalImages(prev => {
+                                                                const next = [...prev];
+                                                                next[idx] = val;
+                                                                return next;
+                                                            });
+                                                        }}
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     <div className="glass rounded-2xl border border-white/10 overflow-hidden min-h-[500px] flex flex-col">
@@ -757,6 +980,29 @@ const BlogEditor = () => {
                                     </div>
                                 )}
                                 <ReactMarkdown>{markdown}</ReactMarkdown>
+
+                                {/* Preview of Additional Photos Gallery */}
+                                {additionalImages.filter(Boolean).length > 0 && (
+                                    <div className="mt-8 pt-6 border-t border-white/10 not-prose">
+                                        <div className="flex items-center gap-2 mb-4 text-emerald-400 font-bold text-sm">
+                                            <Images size={18} />
+                                            <span>Additional Photos Gallery ({additionalImages.filter(Boolean).length} Photos)</span>
+                                        </div>
+                                        <div className={`grid gap-4 ${
+                                            additionalImages.filter(Boolean).length === 1 ? 'grid-cols-1' :
+                                            additionalImages.filter(Boolean).length === 2 ? 'grid-cols-2' : 'grid-cols-3'
+                                        }`}>
+                                            {additionalImages.filter(Boolean).map((photo, i) => (
+                                                <div key={i} className="relative rounded-xl overflow-hidden border border-white/10 aspect-video bg-black/40 flex items-center justify-center">
+                                                    <img src={getDisplayImageUrl(photo)} alt="" className="w-full h-full object-cover" />
+                                                    <div className="absolute bottom-2 left-2 bg-black/70 px-2 py-0.5 rounded text-[10px] text-white font-mono">
+                                                        Photo {i + 1}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         ) : (
                             <textarea
@@ -811,50 +1057,79 @@ const BlogEditor = () => {
                         <div className="col-span-full py-12 text-center text-slate-500 italic glass rounded-2xl border border-white/5">
                             No articles published yet.
                         </div>
-                    ) : posts.map(post => (
-                        <motion.div
-                            layout
-                            key={post.id}
-                            className="glass p-6 rounded-2xl border border-white/10 flex flex-col justify-between group"
-                        >
-                            <div>
-                                {(post.image_url || post.imageUrl) && (
-                                    <div className="w-full h-40 rounded-xl overflow-hidden mb-4 border border-white/10 bg-black/40">
-                                        <img src={getDisplayImageUrl(post.image_url || post.imageUrl)} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    ) : posts.map(post => {
+                        const extraPhotos = parseAdditionalImages(post);
+                        return (
+                            <motion.div
+                                layout
+                                key={post.id}
+                                className="glass p-6 rounded-2xl border border-white/10 flex flex-col justify-between group"
+                            >
+                                <div>
+                                    {(post.image_url || post.imageUrl) && (
+                                        <div className="w-full h-40 rounded-xl overflow-hidden mb-3 border border-white/10 bg-black/40 relative">
+                                            <img src={getDisplayImageUrl(post.image_url || post.imageUrl)} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                            {extraPhotos.length > 0 && (
+                                                <div className="absolute top-2 right-2 bg-slate-950/85 backdrop-blur-md px-2 py-1 rounded-md text-[10px] font-bold text-emerald-400 border border-emerald-500/30 flex items-center gap-1 shadow">
+                                                    <Images size={12} />
+                                                    <span>+{extraPhotos.length} {extraPhotos.length === 1 ? 'photo' : 'photos'}</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Additional photos miniature thumbnails */}
+                                    {extraPhotos.length > 0 && (
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <div className="flex -space-x-1.5 overflow-hidden">
+                                                {[post.image_url || post.imageUrl, ...extraPhotos].slice(0, 4).map((img, i) => (
+                                                    <img
+                                                        key={i}
+                                                        src={getDisplayImageUrl(img)}
+                                                        alt=""
+                                                        className="inline-block h-6 w-6 rounded-full ring-2 ring-slate-900 object-cover"
+                                                    />
+                                                ))}
+                                            </div>
+                                            <span className="text-[10px] text-slate-400 font-mono">
+                                                {1 + extraPhotos.length} total photos
+                                            </span>
+                                        </div>
+                                    )}
+
+                                    <div className="flex justify-between items-start mb-4">
+                                        <span className="text-[10px] font-mono text-primary bg-primary/10 px-2 py-1 rounded">
+                                            {formatBlogDate(post.display_date || post.published_date || post.created_at)}
+                                        </span>
+                                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <button
+                                                onClick={() => handleEdit(post)}
+                                                className="p-2 text-slate-400 hover:text-primary transition-colors"
+                                                title="Edit Post"
+                                            >
+                                                <Edit size={18} />
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(post.id)}
+                                                className="p-2 text-slate-400 hover:text-red-500 transition-colors"
+                                                title="Delete Post"
+                                            >
+                                                <Trash2 size={18} />
+                                            </button>
+                                        </div>
                                     </div>
-                                )}
-                                <div className="flex justify-between items-start mb-4">
-                                    <span className="text-[10px] font-mono text-primary bg-primary/10 px-2 py-1 rounded">
-                                        {formatBlogDate(post.display_date || post.published_date || post.created_at)}
-                                    </span>
-                                    <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <button
-                                            onClick={() => handleEdit(post)}
-                                            className="p-2 text-slate-400 hover:text-primary transition-colors"
-                                            title="Edit Post"
-                                        >
-                                            <Edit size={18} />
-                                        </button>
-                                        <button
-                                            onClick={() => handleDelete(post.id)}
-                                            className="p-2 text-slate-400 hover:text-red-500 transition-colors"
-                                            title="Delete Post"
-                                        >
-                                            <Trash2 size={18} />
-                                        </button>
-                                    </div>
+                                    <h4 className="text-white font-bold text-lg mb-2 line-clamp-2">{post.title}</h4>
+                                    <p className="text-slate-400 text-sm line-clamp-3 leading-relaxed mb-6">
+                                        {post.content.replace(/[#*`]/g, '')}
+                                    </p>
                                 </div>
-                                <h4 className="text-white font-bold text-lg mb-2 line-clamp-2">{post.title}</h4>
-                                <p className="text-slate-400 text-sm line-clamp-3 leading-relaxed mb-6">
-                                    {post.content.replace(/[#*`]/g, '')}
-                                </p>
-                            </div>
-                            <div className="pt-4 border-t border-white/5 flex justify-between items-center">
-                                <span className="text-xs text-slate-500 italic">ID: #{post.id}</span>
-                                <span className="text-xs font-bold text-secondary uppercase tracking-widest">Published</span>
-                            </div>
-                        </motion.div>
-                    ))}
+                                <div className="pt-4 border-t border-white/5 flex justify-between items-center">
+                                    <span className="text-xs text-slate-500 italic">ID: #{post.id}</span>
+                                    <span className="text-xs font-bold text-secondary uppercase tracking-widest">Published</span>
+                                </div>
+                            </motion.div>
+                        );
+                    })}
                 </div>
             </div>
         </div>

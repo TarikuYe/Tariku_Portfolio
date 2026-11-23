@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, X, Calendar, Clock } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import { ArrowRight, Calendar, Clock, Images } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { initialBlogPosts } from '../data/portfolio';
+import { initialBlogPosts, parseAdditionalImages } from '../data/portfolio';
+import PostModal from './PostModal';
 
 const getDisplayImageUrl = (url) => {
     if (!url) return '';
@@ -29,92 +29,6 @@ const formatBlogDate = (rawDate) => {
         }
     }
     return dateOnly;
-};
-
-const PostModal = ({ post, isOpen, onClose }) => {
-    if (!isOpen || !post) return null;
-
-    return (
-        <AnimatePresence>
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-10 bg-slate-950/90 backdrop-blur-xl"
-                onClick={onClose}
-            >
-                <motion.div
-                    initial={{ y: 50, opacity: 0, scale: 0.95 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    exit={{ y: 50, opacity: 0, scale: 0.95 }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="bg-[#0b1322] w-full max-w-4xl rounded-[32px] overflow-hidden shadow-2xl relative max-h-[90vh] overflow-y-auto border border-slate-800"
-                >
-                    <button
-                        onClick={onClose}
-                        className="absolute top-6 right-6 p-3 bg-slate-800/60 hover:bg-slate-700 text-white rounded-full transition-all z-20"
-                    >
-                        <X size={20} />
-                    </button>
-
-                    <div className="p-8 md:p-14">
-                        <div className="flex items-center gap-4 mb-6 text-emerald-400 text-xs uppercase font-bold tracking-widest">
-                            <span className="flex items-center gap-1.5">
-                                <Calendar size={14} />
-                                {formatBlogDate(post.date || post.display_date || post.published_date)}
-                            </span>
-                            <span>•</span>
-                            <span className="flex items-center gap-1.5">
-                                <Clock size={14} />
-                                {post.read_time || '5 MIN READ'}
-                            </span>
-                        </div>
-
-                        <h2 className="text-3xl md:text-5xl font-bold text-white mb-6 leading-tight">
-                            {post.title}
-                        </h2>
-
-                        {(post.image_url || post.imageUrl) && (
-                            <div className="w-full relative rounded-2xl overflow-hidden mb-8 border border-slate-800 shadow-2xl bg-slate-950 flex items-center justify-center min-h-[220px] max-h-[500px]">
-                                <img
-                                    src={getDisplayImageUrl(post.image_url || post.imageUrl)}
-                                    alt=""
-                                    className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-40 pointer-events-none"
-                                />
-                                <img
-                                    src={getDisplayImageUrl(post.image_url || post.imageUrl)}
-                                    alt={post.title}
-                                    className="relative z-10 w-full max-h-[500px] h-auto object-contain rounded-2xl"
-                                />
-                            </div>
-                        )}
-
-                        <div className="prose prose-invert max-w-none prose-p:text-slate-300 prose-headings:text-white prose-strong:text-emerald-400 prose-code:text-cyan-400 leading-relaxed">
-                            <ReactMarkdown
-                                components={{
-                                    img: ({ node, ...props }) => (
-                                        <div className="my-6 relative rounded-2xl overflow-hidden border border-slate-800 shadow-xl bg-slate-950 flex items-center justify-center min-h-[200px] max-h-[500px]">
-                                            <img
-                                                src={props.src}
-                                                alt=""
-                                                className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-40 pointer-events-none"
-                                            />
-                                            <img
-                                                {...props}
-                                                className="relative z-10 w-full max-h-[500px] h-auto object-contain rounded-2xl"
-                                            />
-                                        </div>
-                                    )
-                                }}
-                            >
-                                {post.content}
-                            </ReactMarkdown>
-                        </div>
-                    </div>
-                </motion.div>
-            </motion.div>
-        </AnimatePresence>
-    );
 };
 
 const Blog = () => {
@@ -173,6 +87,7 @@ const Blog = () => {
                     {limitedArticles.map((article, index) => {
                         const rawDate = article.display_date || article.published_date || article.date;
                         const formattedDate = formatBlogDate(rawDate) || 'FEB 2026';
+                        const extraPhotos = parseAdditionalImages(article);
                         return (
                             <motion.article
                                 key={article.id || index}
@@ -204,7 +119,34 @@ const Blog = () => {
                                                 <ArrowRight size={20} />
                                             </div>
                                         )}
+
+                                        {/* Multi-Photo Count Badge */}
+                                        {extraPhotos.length > 0 && (
+                                            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-slate-700/60 text-emerald-400 text-xs font-bold shadow-xl">
+                                                <Images size={13} />
+                                                <span>{1 + extraPhotos.length} Photos</span>
+                                            </div>
+                                        )}
                                     </div>
+
+                                    {/* Thumbnail Preview strip for additional photos */}
+                                    {extraPhotos.length > 0 && (
+                                        <div className="flex items-center gap-2 mb-4 -mt-2">
+                                            <div className="flex -space-x-2 overflow-hidden">
+                                                {[article.image_url || article.imageUrl, ...extraPhotos].slice(0, 3).map((img, i) => (
+                                                    <img
+                                                        key={i}
+                                                        src={getDisplayImageUrl(img)}
+                                                        alt=""
+                                                        className="inline-block h-6 w-6 rounded-full ring-2 ring-[#0b1322] object-cover"
+                                                    />
+                                                ))}
+                                            </div>
+                                            <span className="text-[11px] font-medium text-slate-400">
+                                                +{extraPhotos.length} more {extraPhotos.length === 1 ? 'photo' : 'photos'}
+                                            </span>
+                                        </div>
+                                    )}
 
                                     {/* Meta info */}
                                     <div className="text-xs uppercase font-bold tracking-widest text-slate-400 mb-3 flex items-center gap-2">

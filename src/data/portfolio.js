@@ -526,6 +526,23 @@ export const resolveProject = (projectList, idParam) => {
     return list[0];
 };
 
+export const parseAdditionalImages = (post) => {
+    if (!post) return [];
+    const imgs = post.additional_images || post.additionalImages || post.images;
+    if (Array.isArray(imgs)) {
+        return imgs.filter(Boolean);
+    }
+    if (typeof imgs === 'string' && imgs.trim()) {
+        try {
+            const parsed = JSON.parse(imgs);
+            if (Array.isArray(parsed)) return parsed.filter(Boolean);
+        } catch (e) {
+            return imgs.split(',').map(s => s.trim()).filter(Boolean);
+        }
+    }
+    return [];
+};
+
 export const initialBlogPosts = [
     {
         id: 1,
@@ -534,7 +551,12 @@ export const initialBlogPosts = [
         display_date: "2026-02-28",
         published_date: "2026-02-28",
         read_time: "5 MIN READ",
-        image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=1000"
+        image_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=1000",
+        additional_images: [
+            "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=1000",
+            "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=1000",
+            "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=1000"
+        ]
     },
     {
         id: 2,
@@ -543,7 +565,11 @@ export const initialBlogPosts = [
         display_date: "2026-02-15",
         published_date: "2026-02-15",
         read_time: "8 MIN READ",
-        image_url: "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&q=80&w=1000"
+        image_url: "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&q=80&w=1000",
+        additional_images: [
+            "https://images.unsplash.com/photo-1581291518655-9523c93269c4?auto=format&fit=crop&q=80&w=1000",
+            "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=1000"
+        ]
     },
     {
         id: 3,
@@ -552,7 +578,10 @@ export const initialBlogPosts = [
         display_date: "2026-02-01",
         published_date: "2026-02-01",
         read_time: "4 MIN READ",
-        image_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1000"
+        image_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=1000",
+        additional_images: [
+            "https://images.unsplash.com/photo-1504639725590-34d0984388bd?auto=format&fit=crop&q=80&w=1000"
+        ]
     }
 ];
 

@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
-import { ArrowUpRight } from 'lucide-react';
-import { aboutMe } from '../data/portfolio';
+import { ArrowUpRight, Bot } from 'lucide-react';
+import { aboutMe, aiCodingTools } from '../data/portfolio';
 
 const About = () => {
     return (
@@ -102,6 +102,28 @@ const About = () => {
                                                 {item}
                                             </span>
                                         ))}
+                                    </div>
+                                </div>
+
+                                {/* AI Coding Tools */}
+                                <div className="pt-2">
+                                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                                        <Bot size={12} className="text-emerald-400" />
+                                        AI CODING TOOLS
+                                    </h4>
+                                    <div className="flex flex-wrap gap-2.5">
+                                        {aboutMe.toolkit.aiTools.map((item) => {
+                                            const tool = aiCodingTools.find(t => t.name === item);
+                                            return (
+                                                <span
+                                                    key={item}
+                                                    title={tool?.description}
+                                                    className="group relative px-3.5 py-1.5 bg-emerald-400/5 border border-emerald-400/30 rounded-lg text-emerald-300 text-xs font-medium hover:bg-emerald-400/10 hover:border-emerald-400/60 transition-colors cursor-default"
+                                                >
+                                                    {item}
+                                                </span>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             </div>

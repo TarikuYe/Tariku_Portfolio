@@ -585,6 +585,14 @@ export const initialBlogPosts = [
     }
 ];
 
+export const aiCodingTools = [
+    { name: "Cursor", description: "AI-first code editor with context-aware completions and inline chat" },
+    { name: "Lovable", description: "Prompt-to-app builder for rapid full-stack prototyping" },
+    { name: "Bolt", description: "Instant AI-powered web app scaffolding and deployment" },
+    { name: "Replit", description: "Cloud IDE with AI pair-programming and one-click deployment" },
+    { name: "Antigravity", description: "AI coding assistant for accelerated software engineering" },
+];
+
 export const aboutMe = {
     bio1: "I'm a Full-Stack Developer and AI Enthusiast passionate about software design and engineering. With 1+ years of experience in full-stack development, I build clean, scalable, and maintainable applications that deliver real-world impact and exceptional user experience.",
     bio2: "I believe great software is more than just code—it's an experience. My approach combines rigorous engineering principles with a designer's eye for detail. I specialize in transforming complex systems and AI-model outputs into intuitive, user-friendly interfaces—while ensuring every solution is scalable, ethical, and performance-driven.",
@@ -593,7 +601,8 @@ export const aboutMe = {
         languages: ["Python", "JavaScript", "SQL (PostgreSQL)", "HTML/CSS"],
         frontend: ["React.js", "Tailwind CSS"],
         backend: ["Node.js", "Express (Node.js)"],
-        other: ["Git", "Docker"]
+        other: ["Git", "Docker"],
+        aiTools: ["Cursor", "Lovable", "Bolt", "Replit", "Antigravity"]
     },
     education: {
         degree: "B.S. in Computer Science",
